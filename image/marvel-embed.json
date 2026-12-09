@@ -1,0 +1,35 @@
+{
+ "description": "Turns the text of each chunk into a vector with MiniLM, inside OpenSearch",
+ "processors": [
+  {
+   "script": {
+    "description": "ml_inference pastes a field into JSON as is; a list is escaped properly",
+    "source": "ctx._embed_in = [ctx.text]"
+   }
+  },
+  {
+   "ml_inference": {
+    "function_name": "text_embedding",
+    "model_id": "MODEL_ID",
+    "full_response_path": true,
+    "model_input": "{ \"text_docs\": ${input_map.text_docs}, \"return_number\": true, \"target_response\": [\"sentence_embedding\"] }",
+    "input_map": [
+     {
+      "text_docs": "_embed_in"
+     }
+    ],
+    "output_map": [
+     {
+      "embedding": "$.inference_results[0].output[0].data"
+     }
+    ],
+    "ignore_failure": false
+   }
+  },
+  {
+   "remove": {
+    "field": "_embed_in"
+   }
+  }
+ ]
+}

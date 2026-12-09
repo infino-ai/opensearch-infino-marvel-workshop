@@ -1,0 +1,256 @@
+# Search the Marvel universe with OpenSearch
+
+**In this workshop you build a search engine over 2,000+ Marvel wiki pages, then ask it questions three ways (by keywords, by meaning, and both together) and see which way finds the right answer.**
+
+You need no OpenSearch experience. Every command is here, ready to copy.
+
+- [What you need](#what-you-need)
+- [Words you will meet](#words-you-will-meet)
+- [Before the workshop: steps 1 to 4](#step-1-install-docker)
+- [During the workshop: steps 5 to 8](#step-5-create-the-index)
+- [Troubleshooting](#troubleshooting)
+- [If your laptop setup does not work](#if-your-laptop-setup-does-not-work)
+
+## What you need
+
+- **A laptop with macOS or Linux.** On Windows, use WSL2 (Windows Subsystem for Linux) and run every command inside the Ubuntu terminal.
+- **8 GB of memory or more** (16 GB is more comfortable), and **10 GB of free disk**.
+- **Docker** (step 1). Docker must be allowed to use **at least 6 GB of memory and 4 CPUs**.
+- **A web browser.**
+- **Python 3**, optional, for one comparison script. macOS and Linux usually have it already: `python3 --version`. Nothing to install with pip.
+
+> Please do steps 1 to 4 **at home, before the workshop**. Step 2 downloads about 2.5 GB, and 50 people downloading on the venue Wi-Fi at the same time will be slow.
+
+## Words you will meet
+
+| Word | What it means here |
+|---|---|
+| **OpenSearch** | An open-source search engine. You send it documents, and it finds the best ones for a question. You talk to it with web requests (HTTP). |
+| **Index** | A collection of documents in OpenSearch, like a table in a database. Ours is called `marvel`. |
+| **Document** | One record, written as JSON. Ours is one small piece ("chunk") of a wiki page. |
+| **Mapping** | The list of fields in an index and their types, like a table's columns. |
+| **Keyword search (BM25)** | Finds documents that contain your words. Rare words count more than common ones. |
+| **Vector (embedding)** | A list of 384 numbers that stands for the *meaning* of a text. Texts with similar meaning get similar numbers. |
+| **Semantic search** | Finds documents whose vectors are close to your question's vector: similar meaning, even without the same words. |
+| **Hybrid search** | Runs keyword and semantic search together and merges the two rankings. |
+| **Model** | The small AI program (`all-MiniLM-L6-v2`) that turns text into vectors. It runs inside OpenSearch. |
+| **Ingest pipeline** | Steps OpenSearch runs on every document before it saves it. Ours adds the vector. |
+| **Infino plugin** | An add-on that stores the index as Parquet files with built-in keyword and vector indexes, and answers the searches from them. |
+| **Dashboards** | OpenSearch's web interface. We use its **Dev Tools** page to send requests. |
+
+## Step 1: install Docker
+
+Docker runs software in "containers": ready-made boxes that hold a program and everything it needs. You don't have to install OpenSearch yourself.
+
+- **macOS:** install [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/). Pick the Apple Silicon download if your Mac has an M1/M2/M3/M4 chip (Apple menu > About This Mac).
+- **Windows:** install [WSL2](https://learn.microsoft.com/windows/wsl/install), then [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with the WSL2 option turned on.
+- **Linux:** install [Docker Engine](https://docs.docker.com/engine/install/) and the Compose plugin. To run `docker` without `sudo`, follow [these steps](https://docs.docker.com/engine/install/linux-postinstall/), then log out and back in.
+
+**Give Docker enough memory.** In Docker Desktop, open Settings > Resources and set Memory to **6 GB or more** and CPUs to **4 or more**, then click Apply. (Linux needs nothing here.)
+
+Check that it works:
+
+```bash
+docker --version
+docker compose version
+```
+
+Both should print a version. If `docker compose` fails, your Docker is too old: update it.
+
+## Step 2: get the workshop files and the image
+
+Download this repository and go into its folder:
+
+```bash
+git clone https://github.com/infino-ai/opensearch-marvel-workshop.git
+cd opensearch-marvel-workshop
+```
+
+(No git? Click the green **Code** button on GitHub > **Download ZIP**, unzip it, and open a terminal in that folder.)
+
+Download the two images. This is the big download, about 2.5 GB:
+
+```bash
+docker compose pull
+```
+
+The images are:
+
+- `ghcr.io/infino-ai/opensearch-marvel-workshop`: OpenSearch 3.9 with the Infino plugin and the MiniLM model already inside, so nothing else is downloaded later. It works on Intel/AMD and on Apple Silicon.
+- `opensearchproject/opensearch-dashboards`: the web interface.
+
+## Step 3: start OpenSearch
+
+```bash
+docker compose up -d
+```
+
+`-d` runs it in the background. Now wait until the setup says it is ready (about one minute):
+
+```bash
+docker compose logs -f opensearch | grep "workshop:"
+```
+
+You should see these lines appear:
+
+```
+workshop: OpenSearch is up, preparing the model (about a minute)
+workshop: model registered: ...
+workshop: model deployed and answering: ...
+workshop: ingest pipeline marvel-embed ready
+workshop: READY (model id ...)
+```
+
+Press `Ctrl+C` to stop watching. OpenSearch keeps running.
+
+Check it yourself:
+
+```bash
+curl http://localhost:9200
+```
+
+You should get a small JSON answer with `"cluster_name" : "marvel-workshop"`.
+
+Now open **http://localhost:5601** in your browser. That's Dashboards. It can take another minute to start. Open the menu (☰, top left) > **Management** > **Dev Tools**. Leave this tab open: you'll use it in step 5.
+
+## Step 4: download the data
+
+The data is on Hugging Face: [adityasd314/marvel-fandom-earth616](https://huggingface.co/datasets/adityasd314/marvel-fandom-earth616). It holds 18,808 chunks from 2,237 Marvel wiki pages in 10 files (35 MB).
+
+```bash
+bash scripts/get-data.sh
+```
+
+This saves the files in the `data` folder. Peek at one:
+
+```bash
+head -2 data/marvel_core_01.ndjson
+```
+
+Each document takes two lines. The first line says *where* to put it (index `marvel`, and an `_id`). The second line is the document itself: `title`, `section`, `group` (character, item, team, organization or race), `url`, `categories` and `text`. There is no vector yet. OpenSearch will make it.
+
+**You are ready for the workshop.** You can stop everything until then with `docker compose stop`, and start it again with `docker compose start`. Your data stays.
+
+## Step 5: create the index
+
+Open Dev Tools (step 3). Copy everything in [`queries/devtools.txt`](queries/devtools.txt) and paste it into the left side of the console. Every request there has a comment above it explaining what it does.
+
+To run a request, click inside it and press **Ctrl+Enter** (**Cmd+Enter** on a Mac), or click the ▶ button next to it. The answer appears on the right.
+
+Run the first request, `PUT marvel`. It creates the index:
+
+- **`mappings`** lists the fields. `keyword` fields are matched exactly (good for names and categories), `text` is split into words for keyword search, and `knn_vector` holds the 384-number vector.
+- **`"index.infino.enabled": true`** stores this index with the Infino plugin: as Parquet files with keyword and vector indexes inside. (Other indices on this node stay on OpenSearch's built-in Lucene engine.)
+- **`"index.default_pipeline": "marvel-embed"`** makes every document pass through the `marvel-embed` ingest pipeline. The pipeline reads `text`, asks the model for its vector, and saves it in `embedding`.
+- **`"space_type": "cosinesimil"`** measures how close two vectors are by the angle between them.
+
+The answer should say `"acknowledged" : true`.
+
+## Step 6: load the data
+
+Back in the terminal:
+
+```bash
+bash scripts/load.sh
+```
+
+The script sends each file to OpenSearch's `_bulk` API, which takes many documents in one request. For every chunk, OpenSearch runs the pipeline: the model reads the text and writes its vector. That's the slow part: about 3 minutes in total (OpenSearch uses 4 cores, so it takes about the same time on every laptop).
+
+At the end the script checks that OpenSearch holds exactly what it sent:
+
+```
+took 178s; sent 18808 chunks, the index holds 18808
+All loaded.
+```
+
+In Dev Tools, run `GET marvel/_count`, then the next request, which shows one document.
+
+## Step 7: search
+
+Run the requests in `devtools.txt` from top to bottom. What to look for:
+
+**7a. Keyword search.** `match` finds chunks that contain your words. Try your own words. `match_phrase` needs the exact phrase. The `bool` + `filter` example only searches items.
+
+**7b. Exact lists.** "Who is worthy of lifting Mjolnir?" has 30 right answers on the wiki. A search ranks pages by how much they *talk* about lifting Mjolnir, so it won't find all 30. The wiki already sorts pages into **categories**, though, so a `term` filter on `categories` returns the exact list. Try `Symbiotes`, `Wakandans` or `Telepathy`. **Lesson: when the answer is a list, filter; don't search.**
+
+**7c. What is a vector?** `GET _ingest/pipeline/marvel-embed` shows the pipeline and the model's id. Copy the `model_id`. `_simulate` runs the pipeline on a made-up document: look at the 384 numbers. `_predict` turns your question into a vector the same way.
+
+**7d. Semantic search.** Copy the `data` list from the `_predict` answer and paste it into the `knn` request. `k: 10` asks for the 10 nearest chunks.
+
+**7e. Hybrid search.** `infino_hybrid` takes your words *and* your vector, runs both searches, and merges the rankings.
+
+### Compare all three at once
+
+Pasting vectors gets tiring. This script does it for you: it asks OpenSearch for the question's vector, runs all three searches, and prints the top pages side by side:
+
+```bash
+python3 scripts/ask.py "who is Loki's father"
+python3 scripts/ask.py "who is Loki's father" --show-text
+python3 scripts/ask.py "who is worthy of lifting Mjolnir" --only character
+```
+
+Questions worth trying, and what to notice:
+
+| Question | What happens |
+|---|---|
+| `who is Loki's father` | Keyword search finds pages that merely mention "Loki". Semantic search finds Loki's own page, which names his father. |
+| `mutant who can read minds and leads the X-Men` | Keywords get lost in common words. Semantic search finds the X-Men and Charles Xavier. |
+| `alien symbiote that bonded with Spider-Man` | Here keywords win (Spider-Man's suit, Venom), and hybrid keeps the win. |
+| `the god of thunder` | All three find Thor. |
+| `how did Gwen Stacy die` | All three find Gwen Stacy's page. Read the chunk with `--show-text`. |
+| `who forged Mjolnir` | The Mjolnir page itself. |
+| `what is Captain America's shield made of` | None find Steve Rogers. Why? Look at which pages win and what their chunks say. |
+
+## Step 8: why not just ask an AI chatbot?
+
+We asked Claude 60 questions such as "who created Okoye?" and "in which issue did C.B. Kalish first appear?", once on its own and once with the top 8 chunks from a hybrid search over the full dataset (all 45,648 pages). Answers were checked against the wiki.
+
+| | Famous characters | Lesser-known | Obscure |
+|---|---|---|---|
+| Large model, no search | 11 of 20 right | 1 of 20 | 0 of 20 |
+| Small model + this search | 11 of 20 | 20 of 20 | 20 of 20 |
+
+Without search, the model mostly says "I don't know", and sometimes answers wrongly with confidence. For example, it named the wrong creators for Okoye. Given the right chunks, even a small model answers correctly. This pattern is called **RAG** (retrieval-augmented generation): search first, then let the model read what the search found.
+
+## Ideas to try next
+
+- Ask your own questions with `ask.py`. Find one where keywords win and one where meaning wins.
+- Change `k` in the `knn` request. What changes?
+- Filter the semantic search by `group` (try `team` or `item`).
+- Find characters in two categories at once: a `bool` with two `term` filters on `categories`.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| `docker compose up` says port `9200` or `5601` is in use | Another program uses that port, often an older OpenSearch. Stop it, or find it with `docker ps` and run `docker stop <name>`. |
+| `READY` never appears, or the container stops | Docker probably has too little memory. Set it to 6 GB or more (step 1), then `docker compose down` and `docker compose up -d`. Check with `docker compose ps` and `docker compose logs opensearch \| tail -50`. |
+| `load.sh` prints `Model not ready yet` | The model is still starting. Wait for `workshop: READY`, then run `load.sh` again. It is safe to run twice. |
+| `load.sh` says the index does not exist | Do step 5 first. |
+| `load.sh` says `The numbers differ` | Tell a helper: it means documents were lost. |
+| `curl: command not found` (Linux, WSL) | `sudo apt install curl` |
+| `Permission denied` with docker (Linux) | Add yourself to the docker group (step 1), or put `sudo` in front. |
+| Dashboards shows "OpenSearch Dashboards server is not ready yet" | Wait a minute and reload the page. |
+| A search says `[knn] is served as the whole query only` | The Infino plugin wants `knn` as the whole query, not inside a `bool`. Put the filter inside `knn` instead, as in step 7d. |
+| Start over completely | `docker compose down -v` deletes the index and all data. Then go back to step 3. |
+
+## If your laptop setup does not work
+
+You can follow along on our shared server instead. It already holds the data:
+
+- **Dashboards:** FALLBACK_URL (log in with the user name and password shown on the screen at the workshop)
+- Open ☰ > Management > **Dev Tools**, paste `queries/devtools.txt`, and **skip steps 5 and 6**: the index is already loaded and you can only read from it.
+
+## When you are done
+
+```bash
+docker compose down        # stop, keep the data
+docker compose down -v     # stop and delete the data
+docker image rm ghcr.io/infino-ai/opensearch-marvel-workshop opensearchproject/opensearch-dashboards:3.9.0   # free 5.5 GB
+```
+
+## How this was built
+
+- **The data** comes from the [Marvel Database on Fandom](https://marvel.fandom.com), collected through its public API with the scraper in [`scraper/`](scraper/). The text is licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); credit goes to the wiki's contributors. The full dataset (45,648 pages, 257,963 chunks, with or without vectors) is on [Hugging Face](https://huggingface.co/datasets/adityasd314/marvel-fandom-earth616).
+- **The image** adds the model, PyTorch's native libraries and a setup script to the [opensearch-infino](https://github.com/infino-ai/opensearch-infino) image. See [`image/`](image/) for how it is built.
+- Marvel and its characters are trademarks of Marvel. This workshop is not affiliated with Marvel or Fandom.

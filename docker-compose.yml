@@ -1,0 +1,61 @@
+# The Marvel search workshop: OpenSearch with the Infino plugin, and OpenSearch Dashboards.
+#
+#   docker compose up -d          start (the first time downloads about 2 GB)
+#   docker compose logs -f opensearch | grep workshop:     wait for "workshop: READY"
+#   docker compose down           stop (your data stays)
+#   docker compose down -v        stop and delete all data
+#
+# OpenSearch: http://localhost:9200   Dashboards: http://localhost:5601
+
+name: marvel-workshop
+
+services:
+  opensearch:
+    image: ${WORKSHOP_IMAGE:-ghcr.io/infino-ai/opensearch-marvel-workshop:latest}
+    container_name: marvel-opensearch
+    environment:
+      cluster.name: marvel-workshop
+      node.name: marvel-node
+      bootstrap.memory_lock: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
+      # Only indices that ask for it (our "marvel" index) use the Infino engine;
+      # OpenSearch's own indices, such as the one holding the 90 MB model, stay on Lucene.
+      infino.index.default_enabled: "false"
+      # PyTorch starts one thread per core; four are plenty for MiniLM.
+      OMP_NUM_THREADS: "4"
+    # Memory grows with the number of cores the node sees, so every laptop gets
+    # the same four. Tested on 6 and 24 cores: peak about 3.2 GB under this limit.
+    cpuset: "0-3"
+    mem_limit: 4g
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+      - infino-data:/usr/share/opensearch/infino/data
+    ports:
+      - "127.0.0.1:9200:9200"
+    # A stopping node saves its pending writes; give it time to finish.
+    stop_grace_period: 2m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  dashboards:
+    image: opensearchproject/opensearch-dashboards:3.9.0
+    container_name: marvel-dashboards
+    environment:
+      OPENSEARCH_HOSTS: '["http://opensearch:9200"]'
+      DISABLE_SECURITY_DASHBOARDS_PLUGIN: "true"
+    ports:
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      opensearch:
+        condition: service_healthy
+
+volumes:
+  opensearch-data:
+  infino-data:

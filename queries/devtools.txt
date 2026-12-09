@@ -1,0 +1,157 @@
+# Marvel workshop: requests for OpenSearch Dashboards > Dev Tools.
+# Paste this whole file into the console. Put the cursor inside a request and
+# press Ctrl+Enter (Cmd+Enter on a Mac) to run it. The answer appears on the right.
+
+# ---------- Step 5: create the index ----------
+
+# An index is like a table. This one holds the Marvel chunks.
+# "index.infino.enabled" stores it with the Infino engine.
+# "default_pipeline" sends every new document through marvel-embed,
+# which turns its text into a vector (384 numbers) on the way in.
+PUT marvel
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "index.knn": true,
+    "index.infino.enabled": true,
+    "index.default_pipeline": "marvel-embed"
+  },
+  "mappings": {
+    "properties": {
+      "title":      { "type": "keyword" },
+      "section":    { "type": "keyword" },
+      "group":      { "type": "keyword" },
+      "url":        { "type": "keyword" },
+      "categories": { "type": "keyword" },
+      "chunk":      { "type": "integer" },
+      "text":       { "type": "text" },
+      "embedding":  { "type": "knn_vector", "dimension": 384, "space_type": "cosinesimil" }
+    }
+  }
+}
+
+# ---------- Step 6: check the data arrived ----------
+
+GET marvel/_count
+
+# Look at one document (the vector is hidden to keep it short).
+GET marvel/_search
+{
+  "size": 1,
+  "_source": { "excludes": ["embedding"] }
+}
+
+# ---------- Step 7a: keyword search (BM25) ----------
+
+# Finds chunks that contain the words. Rare words count more.
+GET marvel/_search
+{
+  "_source": ["title", "section"],
+  "query": { "match": { "text": "god of thunder" } }
+}
+
+# Exact phrase: the words must appear together, in this order.
+GET marvel/_search
+{
+  "_source": ["title", "section"],
+  "query": { "match_phrase": { "text": "with great power" } }
+}
+
+# Keyword search on one kind of page only: items.
+GET marvel/_search
+{
+  "_source": ["title", "section"],
+  "query": {
+    "bool": {
+      "must":   [ { "match": { "text": "shield made of vibranium" } } ],
+      "filter": [ { "term":  { "group": "item" } } ]
+    }
+  }
+}
+
+# ---------- Step 7b: exact lists with filters ----------
+
+# Every character the wiki lists as worthy of lifting Mjolnir.
+# "size": 0 skips the chunks; the aggregation counts the pages.
+GET marvel/_search
+{
+  "size": 0,
+  "query": { "term": { "categories": "Worthy of Mjolnir" } },
+  "aggs":  { "who": { "terms": { "field": "title", "size": 50 } } }
+}
+
+# Try other categories: "Symbiotes", "Wakandans", "Telepathy",
+# "Infinity Gauntlet wielders". Which categories are most common?
+GET marvel/_search
+{
+  "size": 0,
+  "query": { "term": { "group": "character" } },
+  "aggs":  { "top_categories": { "terms": { "field": "categories", "size": 30 } } }
+}
+
+# ---------- Step 7c: what is a vector? ----------
+
+# The pipeline that embeds each chunk. Find "model_id" in the answer
+# and copy it: the next requests need it.
+GET _ingest/pipeline/marvel-embed
+
+# Run the pipeline on a made-up document, without saving it.
+POST _ingest/pipeline/marvel-embed/_simulate
+{
+  "docs": [ { "_source": { "text": "Thor is the god of thunder" } } ]
+}
+
+# Turn a question into a vector. Replace MODEL_ID with the id you copied.
+POST _plugins/_ml/_predict/text_embedding/MODEL_ID
+{
+  "text_docs": ["who is Loki's father"],
+  "target_response": ["sentence_embedding"]
+}
+
+# ---------- Step 7d: semantic search (vector) ----------
+
+# Copy the whole "data" list from the answer above (from [ to ]) and
+# paste it in place of PASTE_VECTOR_HERE. OpenSearch returns the chunks
+# whose vectors point in the most similar direction: similar meaning.
+GET marvel/_search
+{
+  "_source": ["title", "section"],
+  "query": {
+    "knn": {
+      "embedding": { "vector": PASTE_VECTOR_HERE, "k": 10 }
+    }
+  }
+}
+
+# The same, but only characters.
+GET marvel/_search
+{
+  "_source": ["title", "section"],
+  "query": {
+    "knn": {
+      "embedding": {
+        "vector": PASTE_VECTOR_HERE,
+        "k": 10,
+        "filter": { "term": { "group": "character" } }
+      }
+    }
+  }
+}
+
+# ---------- Step 7e: hybrid search (keywords + vector) ----------
+
+# Runs both searches and merges the two rankings.
+GET marvel/_search
+{
+  "_source": ["title", "section"],
+  "query": {
+    "infino_hybrid": {
+      "text_column": "text",
+      "query": "who is Loki's father",
+      "vector_column": "embedding",
+      "vector": PASTE_VECTOR_HERE,
+      "k": 10
+    }
+  }
+}

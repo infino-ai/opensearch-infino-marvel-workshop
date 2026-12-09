@@ -1,0 +1,19 @@
+{
+ "name": "workshop-minilm",
+ "version": "1.0.2",
+ "model_format": "TORCH_SCRIPT",
+ "description": "all-MiniLM-L6-v2 for the Marvel workshop, loaded from a file inside the image",
+ "model_config": {
+  "model_type": "bert",
+  "embedding_dimension": 384,
+  "framework_type": "sentence_transformers",
+  "pooling_mode": "MEAN",
+  "normalize_result": true,
+  "all_config": "{\"_name_or_path\": \"sentence-transformers/all-MiniLM-L6-v2\", \"architectures\": [\"BertModel\"], \"attention_probs_dropout_prob\": 0.1, \"classifier_dropout\": null, \"gradient_checkpointing\": false, \"hidden_act\": \"gelu\", \"hidden_dropout_prob\": 0.1, \"hidden_size\": 384, \"initializer_range\": 0.02, \"intermediate_size\": 1536, \"layer_norm_eps\": 1e-12, \"max_position_embeddings\": 512, \"model_type\": \"bert\", \"num_attention_heads\": 12, \"num_hidden_layers\": 6, \"pad_token_id\": 0, \"position_embedding_type\": \"absolute\", \"torch_dtype\": \"float32\", \"transformers_version\": \"4.49.0\", \"type_vocab_size\": 2, \"use_cache\": true, \"vocab_size\": 30522}",
+  "additional_config": {
+   "space_type": "l2"
+  }
+ },
+ "model_content_hash_value": "25e2858993cd477936f24e412a508b005aa6b59a308301cc69690e4b90cab439",
+ "url": "file:///usr/share/opensearch/workshop/model/sentence-transformers_all-MiniLM-L6-v2-1.0.2-torch_script.zip"
+}

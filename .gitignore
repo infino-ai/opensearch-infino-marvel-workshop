@@ -1,0 +1,5 @@
+image/model/
+image/djl/
+.env
+__pycache__/
+data/
