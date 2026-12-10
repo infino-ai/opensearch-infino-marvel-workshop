@@ -6,6 +6,8 @@
 
 # An index is like a table. This one holds the Marvel chunks.
 # "index.infino.enabled" stores it with the Infino engine.
+# "index.infino.mode": "proxy" lets Infino answer every request for this index
+# itself, over its whole table, instead of shard by shard.
 # "default_pipeline" sends every new document through marvel-embed,
 # which turns its text into a vector (384 numbers) on the way in.
 PUT marvel
@@ -15,6 +17,7 @@ PUT marvel
     "number_of_replicas": 0,
     "index.knn": true,
     "index.infino.enabled": true,
+    "index.infino.mode": "proxy",
     "index.default_pipeline": "marvel-embed"
   },
   "mappings": {

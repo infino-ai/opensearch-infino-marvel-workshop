@@ -11,7 +11,7 @@ name: marvel-workshop
 
 services:
   opensearch:
-    image: ${WORKSHOP_IMAGE:-ghcr.io/infino-ai/opensearch-marvel-workshop:latest}
+    image: ${WORKSHOP_IMAGE:-ghcr.io/infino-ai/opensearch-infino-marvel-workshop:latest}
     container_name: marvel-opensearch
     environment:
       cluster.name: marvel-workshop
@@ -23,9 +23,13 @@ services:
       infino.index.default_enabled: "false"
       # PyTorch starts one thread per core; four are plenty for MiniLM.
       OMP_NUM_THREADS: "4"
+      # The model refuses work when the Java heap is over this percent full. The
+      # default (85) trips during bulk loads on small machines; 95 is still safe.
+      plugins.ml_commons.jvm_heap_memory_threshold: "95"
     # Memory grows with the number of cores the node sees, so every laptop gets
     # the same four. Tested on 6 and 24 cores: peak about 3.2 GB under this limit.
-    cpuset: "0-3"
+    # A laptop with only 2 cores: start with  WORKSHOP_CPUS=0-1 docker compose up -d
+    cpuset: "${WORKSHOP_CPUS:-0-3}"
     mem_limit: 4g
     ulimits:
       memlock: { soft: -1, hard: -1 }

@@ -3,7 +3,7 @@
 # nothing is downloaded on the day, and security is off for a local laptop.
 #
 # Build on top of an opensearch-infino image of the same architecture:
-#   docker build -t opensearch-marvel-workshop --build-arg BASE=opensearch-infino:3.9.0 image/
+#   docker build -t opensearch-infino-marvel-workshop --build-arg BASE=opensearch-infino:3.9.0 image/
 # model/ and djl/<arch>/ are not in git; see the README's "Building the image".
 ARG BASE=opensearch-infino:3.9.0
 FROM ${BASE}
@@ -32,7 +32,7 @@ ENV discovery.type=single-node \
     DISABLE_INSTALL_DEMO_CONFIG=true \
     DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI=true
 
-LABEL org.opencontainers.image.title="opensearch-marvel-workshop" \
+LABEL org.opencontainers.image.title="opensearch-infino-marvel-workshop" \
       org.opencontainers.image.description="OpenSearch with the Infino plugin and a MiniLM model, for the Marvel search workshop"
 
 ENTRYPOINT ["/usr/share/opensearch/workshop/workshop-entrypoint.sh"]

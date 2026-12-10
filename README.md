@@ -1,42 +1,68 @@
-# Search the Marvel universe with OpenSearch
+# OpenSearch Infino Marvel Workshop
 
 **In this workshop you build a search engine over 2,000+ Marvel wiki pages, then ask it questions three ways (by keywords, by meaning, and both together) and see which way finds the right answer.**
 
 You need no OpenSearch experience. Every command is here, ready to copy.
 
+- [New to OpenSearch? Start here](#new-to-opensearch-start-here)
 - [What you need](#what-you-need)
-- [Words you will meet](#words-you-will-meet)
 - [Before the workshop: steps 1 to 4](#step-1-install-docker)
 - [During the workshop: steps 5 to 8](#step-5-create-the-index)
 - [Troubleshooting](#troubleshooting)
 - [If your laptop setup does not work](#if-your-laptop-setup-does-not-work)
 
+## New to OpenSearch? Start here
+
+> **Already familiar with OpenSearch?** Feel free to skip this section and go to [What you need](#what-you-need).
+
+This section explains the ideas behind the workshop in plain words. Read it once; the steps below will make more sense.
+
+### What OpenSearch does
+
+OpenSearch is an open-source search engine. You give it **documents**, and later you ask it questions; it finds the documents that answer them best. You talk to it by sending web requests (HTTP), the same way a browser talks to a website. A request says what to do (`PUT` to create, `POST` to send data, `GET` to read) and where (`marvel/_search` means "search the `marvel` index").
+
+Think of a library. The **index** is a bookshelf; ours is called `marvel`. Each **document** on it is one card, written as JSON. Our cards are small pieces ("chunks", about 90 words each) of Marvel wiki pages, for example the opening of Thor's page. The **mapping** is the template every card follows: which fields it has (`title`, `categories`, `text`, ...) and what kind each field is.
+
+### Three ways to search
+
+1. **Keyword search** looks for your words in the text. It scores a chunk higher when it contains your words often, and gives rare words more weight than common ones (this scoring method is called BM25). It is fast and exact, but it only sees words: ask "who is Loki's father" and it happily returns any page that says "Loki" many times.
+
+2. **Semantic search** looks for meaning instead of words. A small AI **model** (`all-MiniLM-L6-v2`) reads a piece of text and turns it into a **vector**: a list of 384 numbers that describes what the text is about. Texts with similar meaning get similar numbers, even when they share no words. To search, the model turns your question into a vector too, and OpenSearch returns the chunks whose vectors are closest to it (this is called k-nearest-neighbour search, or **knn**).
+
+3. **Hybrid search** runs both and merges the two ranked lists, so a chunk that does well on words *and* meaning comes first.
+
+You will see each one win on different questions. That's the point of the workshop.
+
+### How a document gets its vector
+
+When you load the data, every chunk passes through an **ingest pipeline**: a short list of steps OpenSearch runs on a document before saving it. Ours, called `marvel-embed`, hands the chunk's text to the model and saves the 384 numbers in a field called `embedding`. The model runs inside OpenSearch, so nothing leaves your laptop.
+
+```
+chunk text  ->  ingest pipeline (model makes 384 numbers)  ->  stored in the marvel index
+your question  ->  model makes 384 numbers  ->  find the closest chunks
+```
+
+### Where Infino comes in
+
+Normally OpenSearch stores and searches each index with a library called Lucene. The **Infino plugin** replaces that part for our index. It keeps the documents as Parquet files (an open file format that many data tools can read), with the keyword index and the vector index built into those files, and it answers the searches from them. Everything else stays the same: the requests you send, Dev Tools and Dashboards.
+
+We create the index in Infino's **proxy mode**. In this mode, Infino answers every request for the index itself, over the whole table at once, instead of OpenSearch splitting the work into pieces ("shards") first.
+
+### The tools you will use
+
+- **Docker** runs OpenSearch for you in a "container": a ready-made box with the program and everything it needs inside, so you don't install OpenSearch yourself.
+- **Dashboards** is OpenSearch's web interface, at http://localhost:5601. Its **Dev Tools** page is where you type requests and see the answers.
+- **`ask.py`** is a small script that runs all three kinds of search for one question and prints the results side by side.
+
 ## What you need
 
 - **A laptop with macOS or Linux.** On Windows, use WSL2 (Windows Subsystem for Linux) and run every command inside the Ubuntu terminal.
-- **8 GB of memory or more** (16 GB is more comfortable), and **10 GB of free disk**.
+- **8 GB of memory or more** (16 GB is more comfortable), and **10 GB of free disk**. A Linux machine with 4 GB and 2 cores also works, but loading the data takes about 12 minutes instead of 3.
 - **Docker** (step 1). Docker must be allowed to use **at least 6 GB of memory and 4 CPUs**.
 - **A web browser.**
 - **Python 3**, optional, for one comparison script. macOS and Linux usually have it already: `python3 --version`. Nothing to install with pip.
 
 > Please do steps 1 to 4 **at home, before the workshop**. Step 2 downloads about 2.5 GB, and 50 people downloading on the venue Wi-Fi at the same time will be slow.
-
-## Words you will meet
-
-| Word | What it means here |
-|---|---|
-| **OpenSearch** | An open-source search engine. You send it documents, and it finds the best ones for a question. You talk to it with web requests (HTTP). |
-| **Index** | A collection of documents in OpenSearch, like a table in a database. Ours is called `marvel`. |
-| **Document** | One record, written as JSON. Ours is one small piece ("chunk") of a wiki page. |
-| **Mapping** | The list of fields in an index and their types, like a table's columns. |
-| **Keyword search (BM25)** | Finds documents that contain your words. Rare words count more than common ones. |
-| **Vector (embedding)** | A list of 384 numbers that stands for the *meaning* of a text. Texts with similar meaning get similar numbers. |
-| **Semantic search** | Finds documents whose vectors are close to your question's vector: similar meaning, even without the same words. |
-| **Hybrid search** | Runs keyword and semantic search together and merges the two rankings. |
-| **Model** | The small AI program (`all-MiniLM-L6-v2`) that turns text into vectors. It runs inside OpenSearch. |
-| **Ingest pipeline** | Steps OpenSearch runs on every document before it saves it. Ours adds the vector. |
-| **Infino plugin** | An add-on that stores the index as Parquet files with built-in keyword and vector indexes, and answers the searches from them. |
-| **Dashboards** | OpenSearch's web interface. We use its **Dev Tools** page to send requests. |
 
 ## Step 1: install Docker
 
@@ -62,8 +88,8 @@ Both should print a version. If `docker compose` fails, your Docker is too old: 
 Download this repository and go into its folder:
 
 ```bash
-git clone https://github.com/infino-ai/opensearch-marvel-workshop.git
-cd opensearch-marvel-workshop
+git clone https://github.com/infino-ai/opensearch-infino-marvel-workshop.git
+cd opensearch-infino-marvel-workshop
 ```
 
 (No git? Click the green **Code** button on GitHub > **Download ZIP**, unzip it, and open a terminal in that folder.)
@@ -76,7 +102,7 @@ docker compose pull
 
 The images are:
 
-- `ghcr.io/infino-ai/opensearch-marvel-workshop`: OpenSearch 3.9 with the Infino plugin and the MiniLM model already inside, so nothing else is downloaded later. It works on Intel/AMD and on Apple Silicon.
+- `ghcr.io/infino-ai/opensearch-infino-marvel-workshop`: OpenSearch 3.9 with the Infino plugin and the MiniLM model already inside, so nothing else is downloaded later. It works on Intel/AMD and on Apple Silicon.
 - `opensearchproject/opensearch-dashboards`: the web interface.
 
 ## Step 3: start OpenSearch
@@ -141,6 +167,7 @@ Run the first request, `PUT marvel`. It creates the index:
 
 - **`mappings`** lists the fields. `keyword` fields are matched exactly (good for names and categories), `text` is split into words for keyword search, and `knn_vector` holds the 384-number vector.
 - **`"index.infino.enabled": true`** stores this index with the Infino plugin: as Parquet files with keyword and vector indexes inside. (Other indices on this node stay on OpenSearch's built-in Lucene engine.)
+- **`"index.infino.mode": "proxy"`** lets Infino answer every request for this index itself, over its whole table, instead of shard by shard.
 - **`"index.default_pipeline": "marvel-embed"`** makes every document pass through the `marvel-embed` ingest pipeline. The pipeline reads `text`, asks the model for its vector, and saves it in `embedding`.
 - **`"space_type": "cosinesimil"`** measures how close two vectors are by the angle between them.
 
@@ -223,6 +250,8 @@ Without search, the model mostly says "I don't know", and sometimes answers wron
 
 | Problem | What to do |
 |---|---|
+| `docker compose up` says `Requested CPUs are not available - requested 0-3, available: 0-1` | Your machine (or Docker) has only 2 cores. Start with `WORKSHOP_CPUS=0-1 docker compose up -d`. Loading takes longer, about 12 minutes. |
+| `load.sh` prints `FAILED` and `Memory Circuit Breaker is open` | OpenSearch's memory is nearly full. Wait 30 seconds and run `load.sh` again: it is safe to run twice. If it fails again, give Docker more memory (step 1). |
 | `docker compose up` says port `9200` or `5601` is in use | Another program uses that port, often an older OpenSearch. Stop it, or find it with `docker ps` and run `docker stop <name>`. |
 | `READY` never appears, or the container stops | Docker probably has too little memory. Set it to 6 GB or more (step 1), then `docker compose down` and `docker compose up -d`. Check with `docker compose ps` and `docker compose logs opensearch \| tail -50`. |
 | `load.sh` prints `Model not ready yet` | The model is still starting. Wait for `workshop: READY`, then run `load.sh` again. It is safe to run twice. |
@@ -254,7 +283,7 @@ The server runs only around the workshop day.
 ```bash
 docker compose down        # stop, keep the data
 docker compose down -v     # stop and delete the data
-docker image rm ghcr.io/infino-ai/opensearch-marvel-workshop opensearchproject/opensearch-dashboards:3.9.0   # free 5.5 GB
+docker image rm ghcr.io/infino-ai/opensearch-infino-marvel-workshop opensearchproject/opensearch-dashboards:3.9.0   # free 5.5 GB
 ```
 
 ## How this was built
