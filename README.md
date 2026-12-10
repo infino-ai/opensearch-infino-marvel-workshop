@@ -88,7 +88,7 @@ docker compose pull
 
 This pulls two images (about 2.5 GB, amd64 and arm64):
 
-- `ghcr.io/infino-ai/opensearch-infino-marvel-workshop`: OpenSearch 3.9 with the Infino plugin and the MiniLM model built in.
+- `adityasd314/opensearch-infino-marvel-workshop`: OpenSearch 3.9 with the Infino plugin and the MiniLM model built in.
 - `opensearchproject/opensearch-dashboards`: the web UI.
 
 ## Step 3: start OpenSearch
@@ -234,7 +234,7 @@ The server runs only around the workshop day.
 ```bash
 docker compose down        # stop, keep the data
 docker compose down -v     # stop and delete the data
-docker image rm ghcr.io/infino-ai/opensearch-infino-marvel-workshop opensearchproject/opensearch-dashboards:3.9.0   # free 5.5 GB
+docker image rm adityasd314/opensearch-infino-marvel-workshop opensearchproject/opensearch-dashboards:3.9.0   # free 5.5 GB
 ```
 
 ## How this was built

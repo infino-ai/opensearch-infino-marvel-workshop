@@ -11,7 +11,7 @@ name: marvel-workshop
 
 services:
   opensearch:
-    image: ${WORKSHOP_IMAGE:-ghcr.io/infino-ai/opensearch-infino-marvel-workshop:latest}
+    image: ${WORKSHOP_IMAGE:-adityasd314/opensearch-infino-marvel-workshop:latest}
     container_name: marvel-opensearch
     environment:
       cluster.name: marvel-workshop

@@ -15,9 +15,9 @@ The image is the [opensearch-infino](https://github.com/infino-ai/opensearch-inf
 from an opensearch-infino image built there:
 
 ```bash
-docker build -t ghcr.io/infino-ai/opensearch-infino-marvel-workshop:amd64 --build-arg BASE=opensearch-infino:3.9.0 --build-arg ARCH=amd64 image/
-docker build -t ghcr.io/infino-ai/opensearch-infino-marvel-workshop:arm64 --build-arg BASE=opensearch-infino:3.9.0 image/
+docker build -t adityasd314/opensearch-infino-marvel-workshop:amd64 --build-arg BASE=opensearch-infino:3.9.0 --build-arg ARCH=amd64 image/
+docker build -t adityasd314/opensearch-infino-marvel-workshop:arm64 --build-arg BASE=opensearch-infino:3.9.0 image/
 # push both, then join them under one tag:
-docker buildx imagetools create -t ghcr.io/infino-ai/opensearch-infino-marvel-workshop:latest \
-  ghcr.io/infino-ai/opensearch-infino-marvel-workshop:amd64 ghcr.io/infino-ai/opensearch-infino-marvel-workshop:arm64
+docker buildx imagetools create -t adityasd314/opensearch-infino-marvel-workshop:latest \
+  adityasd314/opensearch-infino-marvel-workshop:amd64 adityasd314/opensearch-infino-marvel-workshop:arm64
 ```
