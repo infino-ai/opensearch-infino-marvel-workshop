@@ -1,0 +1,30 @@
+# Shared read-only workshop server: Dashboards at /, OpenSearch (search only) at /os/.
+{$SITE} {
+	basic_auth {
+		{$WS_USER} {$WS_HASH}
+	}
+
+	# Reads only: any GET, and POST to search-type endpoints. Everything else
+	# (PUT, DELETE, _bulk, _doc, _cluster/settings, model changes) is refused.
+	@os_write {
+		path /os/*
+		not expression `{method} == "GET" || ({method} == "POST" && {path}.matches("^/os/([^/]+/)?(_search|_count|_msearch|_analyze)/?$|^/os/_plugins/_ml/_predict/|^/os/_plugins/_ml/models/_search$|^/os/_ingest/pipeline/[^/]+/_simulate$"))`
+	}
+	# route keeps this order; Caddy's default order would proxy before refusing.
+	handle /os/* {
+		route {
+			respond @os_write "This shared server is read-only: searches only." 403
+			uri strip_prefix /os
+			reverse_proxy opensearch:9200
+		}
+	}
+
+	# The same rule for Dashboards' Dev Tools console, which names the request in its query string.
+	@console_write {
+		path /api/console/proxy
+		not expression `{query.method} == "GET" || ({query.method} == "POST" && {query.path}.matches("^/?([^/?]+/)?(_search|_count|_msearch|_analyze)/?(\\?.*)?$|^/?_plugins/_ml/_predict/|^/?_ingest/pipeline/[^/]+/_simulate/?(\\?.*)?$"))`
+	}
+	respond @console_write "This shared server is read-only: searches only. Skip steps 5 and 6." 403
+
+	reverse_proxy dashboards:5601
+}

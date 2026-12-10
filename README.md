@@ -236,10 +236,18 @@ Without search, the model mostly says "I don't know", and sometimes answers wron
 
 ## If your laptop setup does not work
 
-You can follow along on our shared server instead. It already holds the data:
+Follow along on our shared server instead. It already holds the data, and you can only search it, not change it.
 
-- **Dashboards:** FALLBACK_URL (log in with the user name and password shown on the screen at the workshop)
-- Open ☰ > Management > **Dev Tools**, paste `queries/devtools.txt`, and **skip steps 5 and 6**: the index is already loaded and you can only read from it.
+- Open **https://marvel-workshop-infino.centralindia.cloudapp.azure.com** and log in with user `marvel` and the password shown on the screen at the workshop.
+- Open ☰ > Management > **Dev Tools**, paste `queries/devtools.txt`, and **skip steps 5 and 6**: the index is already loaded. Requests that would change data answer `403 read-only`.
+- To use `ask.py` with it, put the password in the address:
+
+  ```bash
+  export OPENSEARCH_URL="https://marvel:PASSWORD@marvel-workshop-infino.centralindia.cloudapp.azure.com/os"
+  python3 scripts/ask.py "who is Loki's father"
+  ```
+
+The server runs only around the workshop day.
 
 ## When you are done
 

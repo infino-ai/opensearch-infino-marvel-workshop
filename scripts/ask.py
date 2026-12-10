@@ -9,13 +9,21 @@ Needs only Python 3 (no pip install). OpenSearch turns the question into a
 vector with the same model that embedded the documents.
 """
 import argparse
+import base64
 import json
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
-ES = os.environ.get("OPENSEARCH_URL", "http://localhost:9200")
+# The shared server takes a password: OPENSEARCH_URL=https://user:password@host/os
+_url = urllib.parse.urlsplit(os.environ.get("OPENSEARCH_URL", "http://localhost:9200"))
+ES = urllib.parse.urlunsplit(_url._replace(netloc=_url.hostname + (f":{_url.port}" if _url.port else ""))).rstrip("/")
+AUTH = {}
+if _url.username:
+    _pair = f"{urllib.parse.unquote(_url.username)}:{urllib.parse.unquote(_url.password or '')}"
+    AUTH = {"Authorization": "Basic " + base64.b64encode(_pair.encode()).decode()}
 INDEX = "marvel"
 MODEL_NAME = "workshop-minilm"
 CHUNKS = 30  # chunks fetched per search; several can come from the same page
@@ -25,7 +33,7 @@ PAGES = 5    # pages shown per search
 def call(method, path, body=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(ES + path, data=data, method=method,
-                                 headers={"Content-Type": "application/json"})
+                                 headers={"Content-Type": "application/json", **AUTH})
     try:
         with urllib.request.urlopen(req) as r:
             return json.load(r)
