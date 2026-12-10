@@ -41,14 +41,40 @@ search: question   -> model (text -> 384 numbers) -> nearest chunks
 
 ## Step 1: install Docker
 
-- **macOS:** [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) (Apple Silicon build for M-series Macs).
-- **Windows:** [WSL2](https://learn.microsoft.com/windows/wsl/install), then [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with the WSL2 backend.
-- **Linux:** [Docker Engine](https://docs.docker.com/engine/install/) with the Compose plugin, and the [post-install steps](https://docs.docker.com/engine/install/linux-postinstall/) to run it without `sudo`.
+**macOS**, either option:
 
-In Docker Desktop, set Settings > Resources to **6 GB memory and 4 CPUs** or more. Then check:
+- [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/). Start it and keep it running. Then set Settings > Resources to **6 GB memory and 4 CPUs** or more.
+
+  ```bash
+  brew install --cask docker-desktop
+  open -a Docker
+  ```
+
+- [Colima](https://github.com/abiosoft/colima), command line only. Needs [Homebrew](https://brew.sh).
+
+  ```bash
+  brew install colima docker docker-compose
+  mkdir -p ~/.docker/cli-plugins
+  ln -sfn "$(brew --prefix)/opt/docker-compose/bin/docker-compose" ~/.docker/cli-plugins/docker-compose
+  colima start --cpu 4 --memory 6
+  ```
+
+  Run `colima start` again after each reboot.
+
+**Linux** (Ubuntu and Debian; other distributions: [Docker Engine](https://docs.docker.com/engine/install/)):
 
 ```bash
-docker --version
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER
+newgrp docker        # or log out and back in
+```
+
+**Windows:** [WSL2](https://learn.microsoft.com/windows/wsl/install), then [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with the WSL2 backend.
+
+Check:
+
+```bash
+docker run --rm hello-world     # prints "Hello from Docker!"
 docker compose version
 ```
 
@@ -180,8 +206,10 @@ Without search, the model mostly declines, and sometimes answers wrongly with co
 | `load.sh` prints `Model not ready yet` | Wait for `workshop: READY`, then rerun. |
 | `load.sh` says the index does not exist | Do step 5 first. |
 | `load.sh` says `The numbers differ` | Documents were lost. Tell a helper. |
+| `Cannot connect to the Docker daemon` or `failed to connect to the docker API` | Docker is not running. macOS: `open -a Docker` (wait for it to start) or `colima start`. Linux: `sudo systemctl start docker`. |
+| `permission denied while trying to connect to the docker API` (Linux) | `sudo usermod -aG docker $USER`, then `newgrp docker` or log out and back in. |
+| `docker: unknown command: docker compose` | macOS with Colima: run the `ln -sfn` line from step 1. Linux: `sudo apt install docker-compose-plugin`. |
 | `curl: command not found` (Linux, WSL) | `sudo apt install curl` |
-| `Permission denied` with docker (Linux) | Do the post-install steps (step 1), or use `sudo`. |
 | "OpenSearch Dashboards server is not ready yet" | Wait a minute and reload. |
 | `[knn] is served as the whole query only` | Put the filter inside `knn`, not `knn` inside a `bool` (see 7d). |
 | Start over | `docker compose down -v` deletes all data; go back to step 3. |
