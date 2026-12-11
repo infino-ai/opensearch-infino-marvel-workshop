@@ -218,11 +218,11 @@ Without search, the model mostly declines, and sometimes answers wrongly with co
 
 ## Demo videos
 
-Recordings of the whole workshop, from a machine without Docker, on macOS, Linux and Windows (WSL2): [demo-videos release](https://github.com/infino-ai/opensearch-infino-marvel-workshop/releases/tag/demo-videos).
+Recordings of the whole workshop, from a machine without Docker, in [`demo-videos/`](demo-videos/): one folder each for `macos`, `linux` and `wsl` (Windows).
 
-- `*-terminal.webm`: steps 1 to 4 and 6 in a terminal.
-- `*-create.webm`: step 5 in Dev Tools.
-- `*-explore.webm`: steps 7 to 9 in Dev Tools and Discover.
+- `terminal.webm`: steps 1 to 4 and 6 in a terminal.
+- `create.webm`: step 5 in Dev Tools.
+- `explore.webm`: steps 7 to 9 in Dev Tools and Discover.
 
 ## Troubleshooting
 
