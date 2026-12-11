@@ -6,7 +6,6 @@ Build a search engine over 2,237 Marvel wiki pages with [OpenSearch](https://ope
 - [What you need](#what-you-need)
 - [Before the workshop: steps 1 to 4](#step-1-install-docker)
 - [During the workshop: steps 5 to 10](#step-5-create-the-index)
-- [Demo videos](#demo-videos)
 - [Troubleshooting](#troubleshooting)
 
 ## Concepts
@@ -216,15 +215,9 @@ Without search, the model mostly declines, and sometimes answers wrongly with co
 3. Get your hero into the top 3 for `the god of thunder`. Beat Thor.
 4. Which Avengers have worn the Venom symbiote? Use a `bool` with two `term` filters on `categories`: `Hosts of Venom Symbiote` and `Avengers (Earth-616)/Members`. Each page has many sections, so names repeat: raise `size` and count the different titles. There are 7.
 
-## Demo videos
-
-Recordings of the whole workshop, from a machine without Docker, in [`demo-videos/`](demo-videos/): one folder each for `macos`, `linux` and `wsl` (Windows).
-
-- `terminal.webm`: steps 1 to 4 and 6 in a terminal.
-- `create.webm`: step 5 in Dev Tools.
-- `explore.webm`: steps 7 to 9 in Dev Tools and Discover.
-
 ## Troubleshooting
+
+Demo videos for each OS: [`demo-videos/`](demo-videos/).
 
 | Problem | Fix |
 |---|---|
