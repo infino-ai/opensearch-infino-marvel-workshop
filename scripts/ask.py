@@ -17,7 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-# The shared server takes a password: OPENSEARCH_URL=https://user:password@host/os
+# For a node with a password: OPENSEARCH_URL=https://user:password@host:9200
 _url = urllib.parse.urlsplit(os.environ.get("OPENSEARCH_URL", "http://localhost:9200"))
 ES = urllib.parse.urlunsplit(_url._replace(netloc=_url.hostname + (f":{_url.port}" if _url.port else ""))).rstrip("/")
 AUTH = {}

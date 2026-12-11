@@ -6,8 +6,8 @@ Build a search engine over 2,237 Marvel wiki pages with [OpenSearch](https://ope
 - [What you need](#what-you-need)
 - [Before the workshop: steps 1 to 4](#step-1-install-docker)
 - [During the workshop: steps 5 to 10](#step-5-create-the-index)
+- [Demo videos](#demo-videos)
 - [Troubleshooting](#troubleshooting)
-- [If your laptop setup does not work](#if-your-laptop-setup-does-not-work)
 
 ## Concepts
 
@@ -110,6 +110,8 @@ workshop: OpenSearch is up, preparing the model (about a minute)
 workshop: model registered: ...
 workshop: model deployed and answering: ...
 workshop: ingest pipeline marvel-embed ready
+workshop: agent marvel-semantic ready: ...
+workshop: agent marvel-hybrid ready: ...
 workshop: READY (model id ...)
 ```
 
@@ -205,7 +207,7 @@ We asked Claude 60 questions such as "who created Okoye?", once on its own and o
 | Large model, no search | 11 / 20 | 1 / 20 | 0 / 20 |
 | Small model + this search | 11 / 20 | 20 / 20 | 20 / 20 |
 
-Without search, the model mostly declines, and sometimes answers wrongly with confidence (e.g. Okoye's creators). With the right chunks, a small model answers correctly. This is retrieval-augmented generation ([RAG](https://en.wikipedia.org/wiki/Retrieval-augmented_generation)).
+Without search, the model mostly declines, and sometimes answers wrongly with confidence (e.g. Okoye's creators). With the right chunks, a small model answers correctly. This is retrieval-augmented generation ([RAG](https://en.wikipedia.org/wiki/Retrieval-augmented_generation)). Scripts: [`experiments/llm-vs-rag/`](experiments/llm-vs-rag/).
 
 ## Challenges
 
@@ -213,6 +215,14 @@ Without search, the model mostly declines, and sometimes answers wrongly with co
 2. Write a hero that semantic search returns first for `a villain who controls time`, without the words "villain", "controls" or "time" in its text.
 3. Get your hero into the top 3 for `the god of thunder`. Beat Thor.
 4. Which Avengers have worn the Venom symbiote? Use a `bool` with two `term` filters on `categories`: `Hosts of Venom Symbiote` and `Avengers (Earth-616)/Members`. Each page has many sections, so names repeat: raise `size` and count the different titles. There are 7.
+
+## Demo videos
+
+Recordings of the whole workshop, from a machine without Docker, on macOS, Linux and Windows (WSL2): [demo-videos release](https://github.com/infino-ai/opensearch-infino-marvel-workshop/releases/tag/demo-videos).
+
+- `*-terminal.webm`: steps 1 to 4 and 6 in a terminal.
+- `*-create.webm`: step 5 in Dev Tools.
+- `*-explore.webm`: steps 7 to 9 in Dev Tools and Discover.
 
 ## Troubleshooting
 
@@ -231,23 +241,7 @@ Without search, the model mostly declines, and sometimes answers wrongly with co
 | Windows: `localhost:5601` stopped answering | You closed the Ubuntu window and WSL stopped. Open Ubuntu, `cd opensearch-infino-marvel-workshop`, run `docker compose start`. |
 | `curl: command not found` (Linux, WSL) | `sudo apt install curl` |
 | "OpenSearch Dashboards server is not ready yet" | Wait a minute and reload. |
-| `[knn] is served as the whole query only` | Put the filter inside `knn`, not `knn` inside a `bool` (see 7d). |
 | Start over | `docker compose down -v` deletes all data; go back to step 3. |
-
-## If your laptop setup does not work
-
-Use the shared, read-only server. It already has the data.
-
-- Open **https://marvel-workshop-infino.centralindia.cloudapp.azure.com**, user `marvel`, password shown at the workshop.
-- ☰ > Management > **Dev Tools**, paste `queries/devtools.txt`, and skip steps 5, 6 and 9. Requests that change data return `403 read-only`.
-- `ask.py`:
-
-  ```bash
-  export OPENSEARCH_URL="https://marvel:PASSWORD@marvel-workshop-infino.centralindia.cloudapp.azure.com/os"
-  python3 scripts/ask.py "who is Loki's father"
-  ```
-
-The server runs only around the workshop day.
 
 ## Cleanup
 

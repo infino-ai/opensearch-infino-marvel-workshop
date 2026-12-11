@@ -3,5 +3,3 @@ image/djl/
 .env
 __pycache__/
 data/
-fallback/fallback.env
-fallback/PASSWORD

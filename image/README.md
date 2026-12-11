@@ -7,7 +7,8 @@ The image is the [opensearch-infino](https://github.com/infino-ai/opensearch-inf
   the `.zip` and `config.json`);
 - `djl/amd64/` and `djl/arm64/`: PyTorch's native libraries, as ml-commons downloads them into
   `data/ml_cache/pytorch/` the first time it deploys a model (copy that folder out of a node of each architecture);
-- `setup.sh`: on every start, registers and deploys the model and creates the `marvel-embed` pipeline;
+- `setup.sh`: on every start, registers and deploys the model, creates the `marvel-embed` pipeline, and creates the
+  `marvel-semantic` and `marvel-hybrid` agents (from `ask-connector.json` and `agent-*.json`);
 - `workshop-entrypoint.sh`: on arm64, preloads PyTorch's `libgomp` (otherwise deploying fails with
   "cannot allocate memory in static TLS block"), then starts `setup.sh` and OpenSearch.
 
@@ -21,3 +22,5 @@ docker build -t adityasd314/opensearch-infino-marvel-workshop:arm64 --build-arg 
 docker buildx imagetools create -t adityasd314/opensearch-infino-marvel-workshop:latest \
   adityasd314/opensearch-infino-marvel-workshop:amd64 adityasd314/opensearch-infino-marvel-workshop:arm64
 ```
+
+Check a build: start it with `docker compose up -d`, then run `bash scripts/selftest.sh`. It deletes the `marvel` index first.

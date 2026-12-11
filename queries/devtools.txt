@@ -1,4 +1,5 @@
 # Marvel workshop: requests for OpenSearch Dashboards > Dev Tools.
+# Open http://localhost:5601, then ☰ menu > Management > Dev Tools.
 # Paste this whole file into the console. Put the cursor inside a request and
 # press Ctrl+Enter (Cmd+Enter on a Mac) to run it. The answer appears on the right.
 
