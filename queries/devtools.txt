@@ -7,8 +7,6 @@
 
 # An index is like a table. This one holds the Marvel chunks.
 # "index.infino.enabled" stores it with the Infino engine.
-# "index.infino.mode": "proxy" lets Infino answer every request for this index
-# itself, over its whole table, instead of shard by shard.
 # "default_pipeline" sends every new document through marvel-embed,
 # which turns its text into a vector (384 numbers) on the way in.
 PUT marvel
@@ -135,30 +133,4 @@ GET marvel/_search
 {
   "_source": ["title", "section"],
   "query": { "match": { "text": "who is Loki's father" } }
-}
-
-# ---------- Step 8: add your own hero ----------
-
-# Write your own character. The pipeline gives it a vector as it is saved.
-POST marvel/_doc/my-hero?refresh=true
-{
-  "title": "Captain Caffeine (Earth-616)",
-  "section": "Profile",
-  "group": "character",
-  "categories": ["Workshop Heroes"],
-  "text": "Captain Caffeine is a software engineer from Pune who gains super speed after drinking filter coffee. She fights bugs at night and never sleeps before a deadline."
-}
-
-# Find it by meaning, without using its words. Then try to find it with
-# words it doesn't contain: which questions work, which don't, and why?
-POST _plugins/_ml/agents/SEMANTIC_AGENT_ID/_execute
-{
-  "parameters": { "question": "a hero who runs on coffee" }
-}
-
-# Every hero added in this workshop.
-GET marvel/_search
-{
-  "_source": ["title", "text"],
-  "query": { "term": { "categories": "Workshop Heroes" } }
 }

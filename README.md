@@ -1,22 +1,21 @@
 # OpenSearch Infino Marvel Workshop
 
-Build a search engine over 2,237 Marvel wiki pages with [OpenSearch](https://opensearch.org) and the [Infino plugin](https://github.com/infino-ai/opensearch-infino), then search it three ways: by keywords, by meaning, and both together.
+Build a search engine over Marvel wiki pages with [OpenSearch](https://opensearch.org) and the [Infino plugin](https://github.com/infino-ai/opensearch-infino), then search it three ways: by keywords, by meaning, and both together.
 
 - [Concepts](#concepts)
 - [What you need](#what-you-need)
 - [Before the workshop: steps 1 to 4](#step-1-install-docker)
-- [During the workshop: steps 5 to 10](#step-5-create-the-index)
+- [During the workshop: steps 5 to 9](#step-5-create-the-index)
 - [Troubleshooting](#troubleshooting)
 
 ## Concepts
 
 > Already familiar with OpenSearch? Skip to [What you need](#what-you-need).
 
-- **Index:** a table of JSON documents. `marvel` has one row per chunk (about 90 words) of a wiki page.
+- **Index:** a table of JSON documents. In this workshop you create one called `marvel`, with one row per chunk (about 90 words) of a wiki page.
 - **Mapping:** the table's schema. `keyword` fields match exact values, `text` is split into words, `knn_vector` holds a vector.
-- **Request:** every action is an HTTP call, e.g. `GET marvel/_search`.
-- **Ingest pipeline:** steps run on each document before it is stored. `marvel-embed` adds the vector.
-- **[Infino plugin](https://github.com/infino-ai/opensearch-infino):** replaces OpenSearch's storage engine (Lucene) for an index, storing it as Parquet files with keyword and vector indexes inside. In **proxy mode**, Infino answers each request over the whole table instead of shard by shard.
+- **Ingest pipeline:** steps run on each document before it is stored. `marvel-embed` turns each chunk's text into a vector (see *Semantic* below).
+- **[Infino plugin](https://github.com/infino-ai/opensearch-infino):** replaces OpenSearch's storage engine (Lucene) for an index, storing it as Parquet files (an open file format for tables) with keyword and vector indexes inside.
 
 **Three ways to search:**
 
@@ -120,7 +119,7 @@ Open Dashboards at **http://localhost:5601**, then ☰ > Management > **Dev Tool
 
 ## Step 4: download the data
 
-The dataset is on Hugging Face: [adityasd314/marvel-fandom-earth616](https://huggingface.co/datasets/adityasd314/marvel-fandom-earth616). The workshop uses 18,808 chunks from 2,237 pages, in 10 files (35 MB).
+The dataset is on Hugging Face: [adityasd314/marvel-fandom-earth616](https://huggingface.co/datasets/adityasd314/marvel-fandom-earth616). The workshop uses 18,808 chunks, in 10 files (35 MB).
 
 ```bash
 cd opensearch-infino-marvel-workshop      # the folder from step 2
@@ -139,7 +138,6 @@ Paste [`queries/devtools.txt`](queries/devtools.txt) into Dev Tools. Run a reque
 Run `PUT marvel`. Its settings:
 
 - `"index.infino.enabled": true`: store this index with Infino. Other indices stay on Lucene.
-- `"index.infino.mode": "proxy"`: Infino answers requests over the whole table.
 - `"index.default_pipeline": "marvel-embed"`: every document gets its vector on the way in.
 - `"type": "knn_vector"`, `"space_type": "cosinesimil"`: OpenSearch's standard vector field, compared by the angle between vectors. Infino stores it in its own vector index.
 
@@ -191,13 +189,7 @@ python3 scripts/ask.py "who is worthy of lifting Mjolnir" --only character
 2. ☰ > **Discover**. Pick `marvel`.
 3. Type words in the search bar, click a `categories` value in a document to filter by it, and add `title` and `section` as columns.
 
-## Step 9: add your own hero
-
-Run the step 8 requests in `devtools.txt`. `POST marvel/_doc/my-hero` saves your character; the pipeline gives it a vector on the way in. Then search for it by meaning, with words it doesn't contain.
-
-Make it yours: change the `_id` (`my-hero`), the name and the story. Keep `"categories": ["Workshop Heroes"]` so everyone's heroes can be listed together.
-
-## Step 10: search vs. asking an LLM
+## Step 9: search vs. asking an LLM
 
 We asked Claude 60 questions such as "who created Okoye?", once on its own and once with the top 8 chunks from a hybrid search over the full dataset (45,648 pages). Answers were checked against the wiki.
 
@@ -211,9 +203,7 @@ Without search, the model mostly declines, and sometimes answers wrongly with co
 ## Challenges
 
 1. Find a question where keyword search finds the answer and semantic search doesn't. Then the reverse.
-2. Write a hero that semantic search returns first for `a villain who controls time`, without the words "villain", "controls" or "time" in its text.
-3. Get your hero into the top 3 for `the god of thunder`. Beat Thor.
-4. Which Avengers have worn the Venom symbiote? Use a `bool` with two `term` filters on `categories`: `Hosts of Venom Symbiote` and `Avengers (Earth-616)/Members`. Each page has many sections, so names repeat: raise `size` and count the different titles. There are 7.
+2. Which Avengers have worn the Venom symbiote? Use a `bool` with two `term` filters on `categories`: `Hosts of Venom Symbiote` and `Avengers (Earth-616)/Members`. Each page has many sections, so names repeat: raise `size` and count the different titles. There are 7.
 
 ## Troubleshooting
 
