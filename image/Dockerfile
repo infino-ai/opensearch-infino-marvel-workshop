@@ -15,7 +15,7 @@ ARG ARCH=${TARGETARCH}
 # this folder into the empty data volume, so the model deploys without internet.
 COPY --chown=1000:1000 djl/${ARCH}/ /usr/share/opensearch/data/ml_cache/pytorch/
 COPY --chown=1000:1000 model/sentence-transformers_all-MiniLM-L6-v2-1.0.2-torch_script.zip /usr/share/opensearch/workshop/model/
-COPY --chown=1000:1000 register.json marvel-embed.json /usr/share/opensearch/workshop/
+COPY --chown=1000:1000 register.json marvel-embed.json ask-connector.json agent-semantic.json agent-hybrid.json /usr/share/opensearch/workshop/
 COPY --chown=1000:1000 setup.sh workshop-entrypoint.sh /usr/share/opensearch/workshop/
 
 # Some builders create ml_cache itself as root; OpenSearch must write into it.

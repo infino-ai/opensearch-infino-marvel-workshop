@@ -78,4 +78,42 @@ sed "s/MODEL_ID/$model_id/" "$WS/marvel-embed.json" \
   | curl -sf -XPUT "$ES/_ingest/pipeline/marvel-embed" "${JSON[@]}" --data-binary @- >/dev/null \
   || { log "ERROR: could not create the marvel-embed pipeline"; exit 1; }
 log "ingest pipeline marvel-embed ready"
+
+# Typed-question search. Agents run inside OpenSearch: one tool turns the question
+# into a vector, the next runs knn (or infino_hybrid) with it. ml-commons tools only
+# call "remote" models, so a connector points a remote model at this node's own
+# _predict for MiniLM.
+curl -sf -XPUT "$ES/_cluster/settings" "${JSON[@]}" -d '{"persistent": {
+  "plugins.ml_commons.trusted_connector_endpoints_regex": ["^http://localhost:9200/.*$"],
+  "plugins.ml_commons.connector.private_ip_enabled": true,
+  "plugins.ml_commons.agent_framework_enabled": true}}' >/dev/null \
+  || { log "ERROR: could not change the agent settings"; exit 1; }
+
+find_by_name() {  # $1: connectors | models | agents, $2: name
+  curl -s -XPOST "$ES/_plugins/_ml/$1/_search" "${JSON[@]}" -d "{\"size\": 1, \"query\": {\"bool\": {
+    \"must\": [{\"term\": {\"name.keyword\": \"$2\"}}],
+    \"must_not\": [{\"exists\": {\"field\": \"chunk_number\"}}]}}}" | field _id
+}
+
+ask_model=$(find_by_name models workshop-ask-embed)
+if [ -z "$ask_model" ]; then
+  connector=$(sed "s/MODEL_ID/$model_id/" "$WS/ask-connector.json" \
+    | curl -s -XPOST "$ES/_plugins/_ml/connectors/_create" "${JSON[@]}" --data-binary @- | field connector_id)
+  [ -n "$connector" ] || { log "ERROR: could not create the question connector"; exit 1; }
+  task=$(curl -s -XPOST "$ES/_plugins/_ml/models/_register" "${JSON[@]}" \
+    -d "{\"name\": \"workshop-ask-embed\", \"function_name\": \"remote\", \"connector_id\": \"$connector\"}" | field task_id)
+  ask_model=$(wait_task "$task" | field model_id) || exit 1
+fi
+task=$(curl -s -XPOST "$ES/_plugins/_ml/models/$ask_model/_deploy" | field task_id)
+wait_task "$task" >/dev/null || exit 1
+
+for kind in semantic hybrid; do
+  agent=$(find_by_name agents "marvel-$kind")
+  if [ -z "$agent" ]; then
+    agent=$(sed "s/ASK_MODEL_ID/$ask_model/" "$WS/agent-$kind.json" \
+      | curl -s -XPOST "$ES/_plugins/_ml/agents/_register" "${JSON[@]}" --data-binary @- | field agent_id)
+    [ -n "$agent" ] || { log "ERROR: could not create the marvel-$kind agent"; exit 1; }
+  fi
+  log "agent marvel-$kind ready: $agent"
+done
 log "READY (model id $model_id)"

@@ -1,0 +1,15 @@
+{
+  "name": "workshop-ask-embed",
+  "description": "Lets agents turn a question into a vector with the local MiniLM model, by calling this node's own _predict.",
+  "protocol": "http",
+  "version": 1,
+  "credential": {"unused": "none"},
+  "parameters": {"embed_model": "MODEL_ID"},
+  "actions": [{
+    "action_type": "predict",
+    "method": "POST",
+    "url": "http://localhost:9200/_plugins/_ml/_predict/text_embedding/${parameters.embed_model}",
+    "headers": {"Content-Type": "application/json"},
+    "request_body": "{\"text_docs\": [\"${parameters.question}\"], \"return_number\": true, \"target_response\": [\"sentence_embedding\"]}"
+  }]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "marvel-hybrid",
+  "type": "flow",
+  "description": "Hybrid search: keyword and vector search on the question, rankings merged.",
+  "tools": [
+    {
+      "type": "MLModelTool",
+      "name": "embed",
+      "parameters": {
+        "model_id": "ASK_MODEL_ID",
+        "question": "${parameters.question}",
+        "response_filter": "$.inference_results[0].output[0].data"
+      }
+    },
+    {
+      "type": "SearchIndexTool",
+      "name": "search",
+      "parameters": {
+        "input": "{\"index\": \"marvel\", \"query\": {\"size\": 5, \"_source\": [\"title\", \"section\", \"text\"], \"query\": {\"infino_hybrid\": {\"text_column\": \"text\", \"query\": \"${parameters.question}\", \"vector_column\": \"embedding\", \"vector\": ${parameters.embed.output}, \"k\": 5}}}}"
+      }
+    }
+  ]
+}

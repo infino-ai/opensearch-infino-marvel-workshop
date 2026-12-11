@@ -95,66 +95,69 @@ GET marvel/_search
 
 # ---------- Step 7c: what is a vector? ----------
 
-# The pipeline that embeds each chunk. Find "model_id" in the answer
-# and copy it: the next requests need it.
+# The pipeline that embeds each chunk on the way in.
 GET _ingest/pipeline/marvel-embed
 
-# Run the pipeline on a made-up document, without saving it.
+# Run it on a made-up document, without saving it. Look at the 384 numbers.
 POST _ingest/pipeline/marvel-embed/_simulate
 {
   "docs": [ { "_source": { "text": "Thor is the god of thunder" } } ]
 }
 
-# Turn a question into a vector. Replace MODEL_ID with the id you copied.
-POST _plugins/_ml/_predict/text_embedding/MODEL_ID
+# ---------- Step 7d: search by meaning ----------
+
+# Two agents are ready: marvel-semantic (vector search) and marvel-hybrid
+# (keywords + vector). Each turns your question into a vector, then searches.
+# Copy the _id of each from the answer.
+POST _plugins/_ml/agents/_search
 {
-  "text_docs": ["who is Loki's father"],
-  "target_response": ["sentence_embedding"]
+  "_source": ["name", "description"],
+  "query": { "match_all": {} }
 }
 
-# ---------- Step 7d: semantic search (vector) ----------
+# Replace SEMANTIC_AGENT_ID, then change the question and run it again.
+POST _plugins/_ml/agents/SEMANTIC_AGENT_ID/_execute
+{
+  "parameters": { "question": "who is Loki's father" }
+}
 
-# Copy the whole "data" list from the answer above (from [ to ]) and
-# paste it in place of PASTE_VECTOR_HERE. OpenSearch returns the chunks
-# whose vectors point in the most similar direction: similar meaning.
+# ---------- Step 7e: hybrid search ----------
+
+# Replace HYBRID_AGENT_ID. Compare with the keyword and semantic answers.
+POST _plugins/_ml/agents/HYBRID_AGENT_ID/_execute
+{
+  "parameters": { "question": "who is Loki's father" }
+}
+
+# The same question as plain keyword search, for comparison.
 GET marvel/_search
 {
   "_source": ["title", "section"],
-  "query": {
-    "knn": {
-      "embedding": { "vector": PASTE_VECTOR_HERE, "k": 10 }
-    }
-  }
+  "query": { "match": { "text": "who is Loki's father" } }
 }
 
-# The same, but only characters.
-GET marvel/_search
+# ---------- Step 8: add your own hero ----------
+
+# Write your own character. The pipeline gives it a vector as it is saved.
+POST marvel/_doc/my-hero?refresh=true
 {
-  "_source": ["title", "section"],
-  "query": {
-    "knn": {
-      "embedding": {
-        "vector": PASTE_VECTOR_HERE,
-        "k": 10,
-        "filter": { "term": { "group": "character" } }
-      }
-    }
-  }
+  "title": "Captain Caffeine (Earth-616)",
+  "section": "Profile",
+  "group": "character",
+  "categories": ["Workshop Heroes"],
+  "text": "Captain Caffeine is a software engineer from Pune who gains super speed after drinking filter coffee. She fights bugs at night and never sleeps before a deadline."
 }
 
-# ---------- Step 7e: hybrid search (keywords + vector) ----------
+# Find it by meaning, without using its words. Then try to find it with
+# words it doesn't contain: which questions work, which don't, and why?
+POST _plugins/_ml/agents/SEMANTIC_AGENT_ID/_execute
+{
+  "parameters": { "question": "a hero who runs on coffee" }
+}
 
-# Runs both searches and merges the two rankings.
+# Every hero added in this workshop.
 GET marvel/_search
 {
-  "_source": ["title", "section"],
-  "query": {
-    "infino_hybrid": {
-      "text_column": "text",
-      "query": "who is Loki's father",
-      "vector_column": "embedding",
-      "vector": PASTE_VECTOR_HERE,
-      "k": 10
-    }
-  }
+  "_source": ["title", "text"],
+  "query": { "term": { "categories": "Workshop Heroes" } }
 }
