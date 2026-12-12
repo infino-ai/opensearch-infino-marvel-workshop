@@ -384,7 +384,8 @@ Demo videos for each OS: [`demo-videos/`](demo-videos/).
 | `load.sh` prints `Model not ready yet` | Wait for `workshop: READY`, then rerun. |
 | `load.sh` says the index does not exist | Do step 5 first. |
 | `load.sh` says `The numbers differ` | Documents were lost. Tell a helper. |
-| `Cannot connect to the Docker daemon` or `failed to connect to the docker API` | Docker is not running. macOS: `open -a Docker` (wait for it to start) or `colima start`. Linux: `sudo systemctl start docker`. |
+| `Cannot connect to the Docker daemon` or `failed to connect to the docker API` | Docker is not running. macOS: `open -a Docker` (wait for it to start) or `colima start`. Linux: `sudo systemctl start docker`. Still failing on a Mac with both Docker Desktop and Colima: `docker context ls`, then `docker context use colima` or `docker context use desktop-linux` (the one that is running). |
+| `docker compose pull` fails with `lookup registry-1.docker.io ... i/o timeout` | Docker cannot look up names, usually after changing Wi-Fi. Docker Desktop: quit it and open it again. Colima: `colima ssh -- sudo sh -c 'rm -f /etc/resolv.conf; printf "nameserver 8.8.8.8\nnameserver 1.1.1.1\n" > /etc/resolv.conf'`, then pull again (repeat after each `colima start`). |
 | `permission denied while trying to connect to the docker API` (Linux) | `sudo usermod -aG docker $USER`, then `newgrp docker` or log out and back in. |
 | `docker: unknown command: docker compose` | macOS with Colima: run the `ln -sfn` line from step 1. Linux: `sudo apt install docker-compose-plugin`. |
 | Windows: `localhost:5601` stopped answering | You closed the Ubuntu window and WSL stopped. Open Ubuntu, `cd opensearch-infino-marvel-workshop`, run `docker compose start`. |
