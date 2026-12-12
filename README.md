@@ -133,9 +133,33 @@ You are ready. `docker compose stop` and `docker compose start` pause and resume
 
 ## Step 5: create the index
 
-Paste [`queries/devtools.txt`](queries/devtools.txt) into Dev Tools. Run a request with **Ctrl+Enter** (**Cmd+Enter** on a Mac). Each request has a comment explaining it.
+In Dev Tools, paste each request below into the console, put the cursor inside it, and press **Ctrl+Enter** (**Cmd+Enter** on a Mac). The answer appears on the right. All requests are also in [`queries/devtools.txt`](queries/devtools.txt) if you prefer to paste them at once.
 
-Run `PUT marvel`. Its settings:
+```
+PUT marvel
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "index.knn": true,
+    "index.infino.enabled": true,
+    "index.infino.mode": "proxy",
+    "index.default_pipeline": "marvel-embed"
+  },
+  "mappings": {
+    "properties": {
+      "title":      { "type": "keyword" },
+      "section":    { "type": "keyword" },
+      "group":      { "type": "keyword" },
+      "url":        { "type": "keyword" },
+      "categories": { "type": "keyword" },
+      "chunk":      { "type": "integer" },
+      "text":       { "type": "text" },
+      "embedding":  { "type": "knn_vector", "dimension": 384, "space_type": "cosinesimil" }
+    }
+  }
+}
+```
 
 - `"index.infino.enabled": true`: store this index with Infino. Other indices stay on Lucene.
 - `"index.default_pipeline": "marvel-embed"`: every document gets its vector on the way in.
@@ -157,31 +181,159 @@ took 178s; sent 18808 chunks, the index holds 18808
 All loaded.
 ```
 
+Check in Dev Tools:
+
+```
+GET marvel/_count
+```
+
+Look at one document (the vector is hidden to keep it short):
+
+```
+GET marvel/_search
+{
+  "size": 1,
+  "_source": { "excludes": ["embedding"] }
+}
+```
+
 ## Step 7: search
 
-Run the rest of `devtools.txt` in order:
+### 7a. Keyword search (BM25)
 
-- **7a. Keyword:** `match`, `match_phrase`, and a `bool` with a `filter` on `group`.
-- **7b. Exact lists:** "Who is worthy of lifting Mjolnir?" has 30 answers on the wiki, and search ranks by how much a page *talks* about it, so it misses some. A `term` filter on `categories` returns the exact list. Try `Symbiotes`, `Wakandans`, `Telepathy`. When the answer is a list, filter.
-- **7c. Vectors:** `_simulate` runs the pipeline on a made-up sentence. Look at the 384 numbers.
-- **7d. Semantic:** two agents are set up for you. Run `POST _plugins/_ml/agents/_search` and copy the `_id` of `marvel-semantic` and `marvel-hybrid`. Put the semantic one in place of `SEMANTIC_AGENT_ID` and run it. It turns your question into a vector and returns the 5 nearest chunks. Change the question and run it again.
-- **7e. Hybrid:** the same with `HYBRID_AGENT_ID`: keyword and vector search together, rankings merged. Compare it with the plain `match` below it.
+Finds chunks that contain the words. Rare words count more.
 
-From a terminal, `ask.py` prints all three side by side:
+```
+GET marvel/_search
+{
+  "_source": ["title", "section"],
+  "query": { "match": { "text": "god of thunder" } }
+}
+```
+
+Exact phrase: the words must appear together, in this order.
+
+```
+GET marvel/_search
+{
+  "_source": ["title", "section"],
+  "query": { "match_phrase": { "text": "with great power" } }
+}
+```
+
+Keyword search on one kind of page only: items.
+
+```
+GET marvel/_search
+{
+  "_source": ["title", "section"],
+  "query": {
+    "bool": {
+      "must":   [ { "match": { "text": "shield made of vibranium" } } ],
+      "filter": [ { "term":  { "group": "item" } } ]
+    }
+  }
+}
+```
+
+### 7b. Exact lists with filters
+
+"Who is worthy of lifting Mjolnir?" has 30 answers on the wiki. Search ranks by how much a page *talks* about it, so it misses some. A `term` filter on `categories` returns the exact list; `"size": 0` skips the chunks and the aggregation counts the pages.
+
+```
+GET marvel/_search
+{
+  "size": 0,
+  "query": { "term": { "categories": "Worthy of Mjolnir" } },
+  "aggs":  { "who": { "terms": { "field": "title", "size": 50 } } }
+}
+```
+
+Try other categories: `Symbiotes`, `Wakandans`, `Telepathy`. Which categories are most common?
+
+```
+GET marvel/_search
+{
+  "size": 0,
+  "query": { "term": { "group": "character" } },
+  "aggs":  { "top_categories": { "terms": { "field": "categories", "size": 30 } } }
+}
+```
+
+When the answer is a list, filter.
+
+### 7c. What is a vector?
+
+The pipeline that embeds each chunk on the way in:
+
+```
+GET _ingest/pipeline/marvel-embed
+```
+
+Run it on a made-up document, without saving it. Look at the 384 numbers.
+
+```
+POST _ingest/pipeline/marvel-embed/_simulate
+{
+  "docs": [ { "_source": { "text": "Thor is the god of thunder" } } ]
+}
+```
+
+### 7d. Search by meaning
+
+Two agents are set up for you: `marvel-semantic` (vector search) and `marvel-hybrid` (keywords + vector). Each turns your question into a vector, then searches. Find their ids:
+
+```
+POST _plugins/_ml/agents/_search
+{
+  "_source": ["name", "description"],
+  "query": { "match_all": {} }
+}
+```
+
+Copy the `_id` of `marvel-semantic` in place of `SEMANTIC_AGENT_ID`, then run it. It returns the 5 nearest chunks. Change the question and run it again.
+
+```
+POST _plugins/_ml/agents/SEMANTIC_AGENT_ID/_execute
+{
+  "parameters": { "question": "Norse deity of storms and lightning" }
+}
+```
+
+The same question as plain keyword search, for comparison. Thor's page says "God of Thunder", not "deity of storms", so keyword search misses him:
+
+```
+GET marvel/_search
+{
+  "_source": ["title", "section"],
+  "query": { "match": { "text": "Norse deity of storms and lightning" } }
+}
+```
+
+### 7e. Hybrid search
+
+Copy the `_id` of `marvel-hybrid` in place of `HYBRID_AGENT_ID`: keyword and vector search together, rankings merged.
+
+```
+POST _plugins/_ml/agents/HYBRID_AGENT_ID/_execute
+{
+  "parameters": { "question": "Norse deity of storms and lightning" }
+}
+```
+
+From a terminal, `ask.py` prints keyword and semantic results side by side:
 
 ```bash
-python3 scripts/ask.py "who is Loki's father"
-python3 scripts/ask.py "who is Loki's father" --show-text
-python3 scripts/ask.py "who is worthy of lifting Mjolnir" --only character
+python3 scripts/ask.py "Norse deity of storms and lightning"
+python3 scripts/ask.py "master of magnetism" --show-text
+python3 scripts/ask.py "the armored dictator who hates Reed Richards" --only character
 ```
 
 | Question | What to notice |
 |---|---|
-| `who is Loki's father` | Keyword returns pages that mention Loki; semantic finds Loki's own page. |
-| `mutant who can read minds and leads the X-Men` | Semantic finds the X-Men and Charles Xavier. |
-| `alien symbiote that bonded with Spider-Man` | Keyword wins (Venom, the black suit); hybrid keeps it. |
-| `the god of thunder` | All three find Thor. |
-| `what is Captain America's shield made of` | None find Steve Rogers. Check which chunks win, and why. |
+| `Norse deity of storms and lightning` | Semantic puts Thor first; keyword misses him, because his page says "God of Thunder". |
+| `master of magnetism` | Semantic puts Magneto (Max Eisenhardt) first; keyword ranks him 4th. |
+| `the armored dictator who hates Reed Richards` | Keyword finds only pages about Reed Richards; semantic also finds Doctor Doom (Victor von Doom). |
 
 ## Step 8: browse in Discover
 

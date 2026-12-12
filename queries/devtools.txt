@@ -117,7 +117,7 @@ POST _plugins/_ml/agents/_search
 # Replace SEMANTIC_AGENT_ID, then change the question and run it again.
 POST _plugins/_ml/agents/SEMANTIC_AGENT_ID/_execute
 {
-  "parameters": { "question": "who is Loki's father" }
+  "parameters": { "question": "Norse deity of storms and lightning" }
 }
 
 # ---------- Step 7e: hybrid search ----------
@@ -125,12 +125,12 @@ POST _plugins/_ml/agents/SEMANTIC_AGENT_ID/_execute
 # Replace HYBRID_AGENT_ID. Compare with the keyword and semantic answers.
 POST _plugins/_ml/agents/HYBRID_AGENT_ID/_execute
 {
-  "parameters": { "question": "who is Loki's father" }
+  "parameters": { "question": "Norse deity of storms and lightning" }
 }
 
 # The same question as plain keyword search, for comparison.
 GET marvel/_search
 {
   "_source": ["title", "section"],
-  "query": { "match": { "text": "who is Loki's father" } }
+  "query": { "match": { "text": "Norse deity of storms and lightning" } }
 }

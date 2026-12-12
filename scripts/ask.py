@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ask the Marvel index a question three ways: keyword, semantic and hybrid.
+"""Ask the Marvel index a question two ways: keyword and semantic.
 
   python3 scripts/ask.py "who is worthy of lifting Mjolnir"
   python3 scripts/ask.py "who is worthy of lifting Mjolnir" --only character
@@ -73,16 +73,12 @@ def main():
         "keyword (BM25)": {"bool": {"must": [{"match": {"text": a.question}}], "filter": keep}},
         "semantic (vector)": {"knn": {"embedding": {"vector": vector, "k": CHUNKS,
                                                     **({"filter": {"bool": {"filter": keep}}} if keep else {})}}},
-        "hybrid (both)": {"infino_hybrid": {"text_column": "text", "query": a.question,
-                                            "vector_column": "embedding", "vector": vector, "k": CHUNKS}},
     }
     print(f"\nQuestion: {a.question}\n")
     for name, query in searches.items():
-        if a.only and name.startswith("hybrid"):
-            query = None  # infino_hybrid takes no filter; filter its results below instead
         t0 = time.time()
         r = call("POST", f"/{INDEX}/_search", {"size": CHUNKS, "_source": ["title", "group", "section", "text"],
-                                              "query": query or searches[name]})
+                                              "query": query})
         ms = (time.time() - t0) * 1000
         print(f"--- {name}  ({ms:.0f} ms)")
         seen = []
