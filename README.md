@@ -83,9 +83,16 @@ docker compose version
 
 ## Step 2: get the files and images
 
+Get the files:
+
 ```bash
 git clone https://github.com/infino-ai/opensearch-infino-marvel-workshop.git
 cd opensearch-infino-marvel-workshop
+```
+
+Then download the images, from inside that folder:
+
+```bash
 docker compose pull
 ```
 
@@ -98,10 +105,15 @@ This pulls two images (about 2.5 GB, amd64 and arm64):
 
 ```bash
 docker compose up -d
+```
+
+Watch the startup log:
+
+```bash
 docker compose logs -f opensearch | grep "workshop:"
 ```
 
-Wait for the last line (about a minute), then press `Ctrl+C`:
+This command keeps running and does not return on its own. Wait for the `workshop: READY` line (about a minute):
 
 ```
 workshop: OpenSearch is up, preparing the model (about a minute)
@@ -112,6 +124,8 @@ workshop: agent marvel-semantic ready: ...
 workshop: agent marvel-hybrid ready: ...
 workshop: READY (model id ...)
 ```
+
+> **Then press `Ctrl+C` to stop watching.** OpenSearch keeps running; only the log view stops. (Or leave it open and use a new terminal: `cd opensearch-infino-marvel-workshop` first.)
 
 `curl http://localhost:9200` should return `"cluster_name" : "marvel-workshop"`.
 
