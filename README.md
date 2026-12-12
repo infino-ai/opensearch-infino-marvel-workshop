@@ -5,7 +5,7 @@ Build a search engine over Marvel wiki pages with [OpenSearch](https://opensearc
 - [Concepts](#concepts)
 - [What you need](#what-you-need)
 - [Before the workshop: steps 1 to 4](#step-1-install-docker)
-- [During the workshop: steps 5 to 9](#step-5-create-the-index)
+- [During the workshop: steps 5 to 8](#step-5-create-the-index)
 - [Troubleshooting](#troubleshooting)
 
 ## Concepts
@@ -354,17 +354,6 @@ python3 scripts/ask.py "the armored dictator who hates Reed Richards" --only cha
 1. ☰ > **Dashboards Management** > **Index patterns** > **Create index pattern**. Name: `marvel`. Next, then **Create index pattern** (no time field).
 2. ☰ > **Discover**. Pick `marvel`.
 3. Type words in the search bar, click a `categories` value in a document to filter by it, and add `title` and `section` as columns.
-
-## Step 9: search vs. asking an LLM
-
-We asked Claude 60 questions such as "who created Okoye?", once on its own and once with the top 8 chunks from a hybrid search over the full dataset (45,648 pages). Answers were checked against the wiki.
-
-| | Famous characters | Lesser-known | Obscure |
-|---|---|---|---|
-| Large model, no search | 11 / 20 | 1 / 20 | 0 / 20 |
-| Small model + this search | 11 / 20 | 20 / 20 | 20 / 20 |
-
-Without search, the model mostly declines, and sometimes answers wrongly with confidence (e.g. Okoye's creators). With the right chunks, a small model answers correctly. This is retrieval-augmented generation ([RAG](https://en.wikipedia.org/wiki/Retrieval-augmented_generation)). Scripts: [`experiments/llm-vs-rag/`](experiments/llm-vs-rag/).
 
 ## Challenges
 
